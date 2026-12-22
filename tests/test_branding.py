@@ -49,9 +49,9 @@ def test_brand_allowlist_and_official_provenance():
 def test_png_is_reviewed_official_square_rgba_without_metadata(name, size, digest):
     # Pin reviewed exports: arbitrary valid PNGs are not branding verification.
     assert hashlib.sha256((BRAND / name).read_bytes()).hexdigest() == digest
-    with Image.open(BRAND / name) as image:
+    with Image.open(BRAND / name, formats=("PNG",)) as image:
         image.verify()
-    with Image.open(BRAND / name) as image:
+    with Image.open(BRAND / name, formats=("PNG",)) as image:
         assert image.format == "PNG"
         assert image.mode == "RGBA"
         assert image.size == (size, size)
