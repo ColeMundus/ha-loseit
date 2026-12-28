@@ -57,7 +57,7 @@ jobs:
         env:
           FILENAME: ${{ steps.metadata.outputs.filename }}
         run: |
-          uv run --locked python scripts/package.py "artifacts/$FILENAME"
+          uv run --locked python scripts/package.py --hacs "artifacts/$FILENAME"
           cd artifacts && sha256sum --check SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -99,7 +99,7 @@ jobs:
           flags=(--latest)
           if test "$PRERELEASE" = true; then flags=(--latest=false --prerelease); fi
           python scripts/verify_release_tag.py
-          gh release create "$TAG" "artifacts/$FILENAME" artifacts/SHA256SUMS \
+          gh release create "$TAG" artifacts/hacs.zip "artifacts/$FILENAME" artifacts/SHA256SUMS \
             --verify-tag --title "$TAG" --notes-file release-notes.md "${flags[@]}"
       - name: Verify exact published target and assets
         env:
@@ -113,15 +113,20 @@ jobs:
           python scripts/verify_release_tag.py
           gh release view "$TAG" --json tagName,isDraft,isPrerelease,assets > published.json
           python - <<'PY'
-          import json, os
+          import hashlib, json, os
           from pathlib import Path
           release = json.loads(Path("published.json").read_text())
           assert release["tagName"] == os.environ["TAG"]
           assert release["isDraft"] is False
           assert release["isPrerelease"] == (os.environ["PRERELEASE"] == "true")
-          assert {asset["name"] for asset in release["assets"]} == {os.environ["FILENAME"], "SHA256SUMS"}
+          assets = {asset["name"]: asset for asset in release["assets"]}
+          assert set(assets) == {os.environ["FILENAME"], "hacs.zip", "SHA256SUMS"}
+          # Avoid adding a download to the HACS counter during verification.
+          digest = hashlib.sha256(Path("artifacts/hacs.zip").read_bytes()).hexdigest()
+          assert assets["hacs.zip"]["digest"] == f"sha256:{digest}"
           PY
           mkdir downloaded
-          gh release download "$TAG" --dir downloaded
-          cd downloaded && sha256sum --check SHA256SUMS
+          gh release download "$TAG" --dir downloaded --pattern "$FILENAME" --pattern SHA256SUMS
+          cmp downloaded/SHA256SUMS artifacts/SHA256SUMS
+          cd downloaded && sha256sum --check --ignore-missing SHA256SUMS
           cmp "$FILENAME" "../artifacts/$FILENAME"

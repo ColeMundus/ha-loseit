@@ -137,6 +137,7 @@ def test_publication_latest_flag_follows_release_channel(tmp_path, prerelease):
     )
     assert result.returncode == 0, result.stderr
     args = json.loads(args_file.read_text())
+    assert "artifacts/hacs.zip" in args
     assert ("--latest" in args) == (not prerelease)
     assert ("--latest=false" in args) == prerelease
     assert ("--prerelease" in args) == prerelease

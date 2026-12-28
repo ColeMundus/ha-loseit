@@ -60,13 +60,29 @@ def test_installation_archive_is_allowlisted_and_self_contained(tmp_path):
         assert "**not** this artwork" in notice
     checksum = hashlib.sha256(output.read_bytes()).hexdigest()
     assert (tmp_path / "SHA256SUMS").read_text() == f"{checksum}  loseit.zip\n"
-    # Native HACS downloads repository source, not this generic manual ZIP layout.
+
+
+def test_hacs_extracts_directly_into_the_component_directory(tmp_path):
     import json
 
     hacs = json.loads((ROOT / "hacs.json").read_text())
-    assert not hacs.get("zip_release")
+    assert hacs["zip_release"] is True
     assert not hacs.get("content_in_root")
-    assert "filename" not in hacs
+    assert hacs["filename"] == "hacs.zip"
+    manual = tmp_path / "manual.zip"
+    package.build(ROOT, manual, hacs=True)
+    asset = tmp_path / hacs["filename"]
+    with ZipFile(manual) as nested, ZipFile(asset) as flat:
+        assert "manifest.json" in flat.namelist()
+        assert {package.PREFIX + name: flat.read(name) for name in flat.namelist()} == {
+            name: nested.read(name) for name in nested.namelist()
+        }
+    assert (tmp_path / "SHA256SUMS").read_text() == "".join(
+        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
+        for path in (manual, asset)
+    )
+    with pytest.raises(ValueError, match="reserved"):
+        package.build(ROOT, asset)
 
 
 def test_extracted_archive_imports_without_repository_files(tmp_path):
