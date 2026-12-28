@@ -16,7 +16,8 @@ Version **0.1.0** is stable, but not in HACS's default catalog. With HACS alread
 3. Restart HA and follow **Connect** below.
 
 See HACS's [custom repository instructions](https://www.hacs.xyz/docs/faq/custom_repositories/).
-HACS downloads the integration from repository source, not the manual ZIP.
+HACS installs `hacs.zip` on releases that provide it. For manual installation,
+choose the versioned archive instead.
 
 ## Manual installation
 

@@ -1,4 +1,4 @@
-"""Build/check a deterministic manual-install ZIP, not a HACS zip_release asset."""
+"""Build deterministic manual and HACS installation archives."""
 
 import argparse
 import hashlib
@@ -161,13 +161,8 @@ def verify(output: Path, expected: dict[str, bytes]) -> None:
             raise ValueError("Installation ZIP content mismatch")
 
 
-def build(root: Path, output: Path) -> None:
-    """Write an installation archive and standard SHA256SUMS companion."""
-    expected = sources(root)
-    output = output.resolve()
-    if output.suffix != ".zip" or output.is_relative_to(root / "custom_components"):
-        raise ValueError("Output must be a .zip outside custom_components")
-    output.parent.mkdir(parents=True, exist_ok=True)
+def write_archive(output: Path, expected: dict[str, bytes]) -> str:
+    """Write and verify one ZIP and return its checksum entry."""
     with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
         for name, data in expected.items():
             member = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
@@ -177,21 +172,36 @@ def build(root: Path, output: Path) -> None:
             archive.writestr(member, data)
     verify(output, expected)
     digest = hashlib.sha256(output.read_bytes()).hexdigest()
-    (output.parent / "SHA256SUMS").write_text(
-        f"{digest}  {output.name}\n", encoding="utf-8"
-    )
     print(f"Packaged and verified {len(expected)} files: {output.name}")
+    return f"{digest}  {output.name}\n"
+
+
+def build(root: Path, output: Path, *, hacs: bool = False) -> None:
+    """Keep the manual install prefix and strip it only for HACS."""
+    expected = sources(root)
+    output = output.resolve()
+    if output.suffix != ".zip" or output.is_relative_to(root / "custom_components"):
+        raise ValueError("Output must be a .zip outside custom_components")
+    if output.name == "hacs.zip":
+        raise ValueError("hacs.zip is reserved for the HACS package")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    checksums = write_archive(output, expected)
+    if hacs:
+        flat = {name.removeprefix(PREFIX): data for name, data in expected.items()}
+        checksums += write_archive(output.parent / "hacs.zip", flat)
+    (output.parent / "SHA256SUMS").write_text(checksums, encoding="utf-8")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", nargs="?", type=Path)
     parser.add_argument("--check", action="store_true", help="Validate sources only")
+    parser.add_argument("--hacs", action="store_true", help="Also build hacs.zip")
     args = parser.parse_args()
     if args.check:
         print(f"Validated {len(sources(ROOT))} distribution files")
     elif args.output:
-        build(ROOT, args.output)
+        build(ROOT, args.output, hacs=args.hacs)
     else:
         parser.error("output is required unless --check is used")
 

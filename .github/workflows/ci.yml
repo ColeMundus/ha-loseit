@@ -177,13 +177,14 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked pytest tests/test_packaging.py tests/test_branding.py tests/test_release_tooling.py tests/test_workflows.py
       - run: uv run --locked python scripts/package.py --check
-      - run: uv run --locked python scripts/package.py artifacts/loseit-manual-install.zip
+      - run: uv run --locked python scripts/package.py --hacs artifacts/loseit-manual-install.zip
       - run: cd artifacts && sha256sum --check SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: loseit-installation
           path: |
             artifacts/loseit-manual-install.zip
+            artifacts/hacs.zip
             artifacts/SHA256SUMS
           if-no-files-found: error
           retention-days: 14

@@ -13,14 +13,15 @@ Run the [contributor checks](../CONTRIBUTING.md#development), then:
 ```sh
 uv run --locked python scripts/package.py --check
 uv run --locked python scripts/release_metadata.py v0.1.0
-uv run --locked python scripts/package.py artifacts/loseit-0.1.0.zip
+uv run --locked python scripts/package.py --hacs artifacts/loseit-0.1.0.zip
 (cd artifacts && sha256sum --check SHA256SUMS)
 ```
 
 `0.1.0` is stable release metadata, not a claim of publication. The allowlisted
 ZIP extracts to `custom_components/loseit/` with branding and license notices.
-HACS downloads repository source; do not enable `zip_release` for this nested ZIP
-without separately verifying extraction compatibility.
+HACS extracts `hacs.zip` into that directory, so it contains the same files
+with `manifest.json` at the archive root. Both ZIPs are listed in `SHA256SUMS`.
+With only the versioned ZIP, use `sha256sum --check --ignore-missing SHA256SUMS`.
 
 ## Before publication
 
@@ -56,7 +57,8 @@ gh workflow run release.yml --ref v0.1.0 -f publish=true
 
 Only the manual publishing job has write permission. It checks versions and the
 remote tag's resolved commit before/after creation, refuses existing releases and
-verifies downloaded asset bytes/checksums. Prerelease status follows the version;
+verifies the manual ZIP and checksums by download. It checks the HACS ZIP
+against GitHub’s SHA-256 digest to avoid counting a verification download. Prerelease status follows the version;
 stable releases are marked latest, while prereleases are explicitly non-latest.
 
 Tag checks and creation are not atomic: immutable tags remain necessary. A
